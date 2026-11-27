@@ -233,6 +233,17 @@ listed), DP-5.4 (retention terms), DP-2.2 ("DPA on request"); and 6 more spread 
 is optimistic: the gold is 65 PASS, 10 NEEDS_REVIEW and 5 FAIL, so a system that always answered PASS would score 81%. Moving the
 rules to match the gold would be tuning to the data, so it was not done. The achievable ceiling without that is about 51/80 (64%).
 
+**Retrieval fix, live check (2026-11-27, code `198d855`, same ten vendors, caches off).** The fix stops guessed-path probes from
+using Firecrawl and re-reads thin (<300 characters) pages on the vendor's own domain through it. Pre-registered page-level gates:
+0 Firecrawl credits on probes (PASS: 0 of 6 Firecrawl reads); Anthropic `trust.anthropic.com` read via Firecrawl (PASS: 5,136
+characters, plus `/resources` and `/subprocessors`); OpenAI reads more than 6 pages (PASS: 22); every run inside 90 s (PASS: max
+61.3 s); guesses 0 (PASS). Notion `/privacy` and `/subprocessors` stayed at 88 characters (not met): they are guessed paths on
+`notion.so`, which the thin-page rule excludes as probes. A follow-up read of Notion's real trust pages through Firecrawl returned
+the same text as the direct download (2,948 vs 2,897 characters), so Notion's missing certificate dates are source-limited, not a
+fetching gap. Score: **36/80 = 45%**, 0 guesses, $0.175; not a gate and within live variance of 38/80. The 44 misses: needs review by
+rule 28, not found 12, wrong value 4. Reading more pages (OpenAI 6 to 22) did not change the verdicts: the remaining misses are
+policy strictness against an optimistic gold and facts no page states, which fetching cannot fix.
+
 **Known problems, not hidden.**
 - OpenAI DP-3.1 is a false PASS: a *claimed* (confidence 0.43) fact from `openai.com/business-data` lists India. The gold says
   FAIL, which is probably stale because OpenAI now states India residency; this is unverified. A "documented evidence only" rule
@@ -240,8 +251,8 @@ rules to match the gold would be tuning to the data, so it was not done. The ach
 - SEC-9.3 has a bounded "searched, nothing found" rule (`assessor/incident_scan.py`). It produced **no** PASS in the final run,
   so its safety on real PASS cells is unverified.
 - Commit `c1cfeb3` (after the final run) makes a page's "no incidents disclosed" pass only when the incident search also came back
-  clean. Rescoring the final profiles is unchanged (they carry no search record); the expected live effect is -2 cells (38 -> 36)
-  and it has **not** been measured live.
+  clean. In the 2026-11-27 run below SEC-9.3 is 0/10 correct: the two former PASSes (Freshworks, Medixar) became NEEDS_REVIEW and
+  UNKNOWN, the predicted -2 cells. The gold says PASS for all ten, so this column cannot validate the rule.
 - The extractor reads only the first 12,000 characters of a page (`EXTRACT_WINDOW_CHARS`); 22% of fetched characters are never
   shown to the model. A 20,000-character window failed its pre-registered stability gate and was not adopted.
 - Extraction is noisy: 17.6% of claim elements differ between two identical runs.
